@@ -39,6 +39,7 @@ services:
       APP_DEBUG: "false"
       APP_KEY: ${APP_KEY}
       APP_URL: http://localhost:8080
+      APP_TIMEZONE: Asia/Jakarta        # "hari ini" untuk aturan rencana = tanggal WIB
       LOG_CHANNEL: stdout               # log Laravel → stdout container (dibaca docker compose logs)
       LOG_LEVEL: info
       DB_CONNECTION: mysql
