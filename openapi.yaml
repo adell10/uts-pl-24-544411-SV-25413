@@ -1,0 +1,164 @@
+openapi: 3.0.3
+info:
+  title: Cafe Hopper — Rencana Mampir
+  version: 1.0.0
+  description: |
+    Endpoint fitur Rencana Mampir. Semua endpoint wajib token Sanctum
+    (header `Authorization: Bearer <token>` dari `POST /api/login`).
+    Aturan bisnis lengkap ada di PRD.md.
+servers:
+  - url: http://localhost:8080/api
+    description: Lewat frontend (Docker Compose)
+  - url: http://localhost:8000/api
+    description: Backend langsung
+security:
+  - bearerAuth: []
+
+paths:
+  /plans:
+    get:
+      summary: Daftar rencana aktif milik sendiri
+      description: Hanya rencana dengan `planned_on` hari ini atau setelahnya, urut dari tanggal terdekat (AC8).
+      operationId: listPlans
+      responses:
+        '200':
+          description: Daftar rencana
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Plan' }
+              example:
+                data:
+                  - id: 3
+                    planned_on: '2026-12-02'
+                    note: Nugas bareng
+                    cafe: { id: 7, name: Ruang Seduh, area: Seturan, color: pink }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+    post:
+      summary: Buat rencana mampir
+      operationId: createPlan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanInput' }
+            example: { cafe_id: 7, planned_on: '2026-12-02', note: Nugas bareng }
+      responses:
+        '201':
+          description: Rencana tersimpan (AC1, AC5)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Plan' }
+                  message: { type: string, example: Rencana mampir tersimpan. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '422':
+          description: |
+            Validasi gagal. Penyebab yang mungkin:
+            - `cafe_id` kosong, tidak ada, atau milik pengguna lain (AC7)
+            - kafe berstatus `visited` (AC2)
+            - kafe sudah punya rencana (AC6)
+            - `planned_on` sebelum hari ini (AC3)
+            - tanggal itu sudah terisi rencana lain (AC6)
+            - sudah ada 3 rencana aktif (AC4)
+            - `note` lebih dari 100 karakter
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationError' }
+              examples:
+                kafeSudahDikunjungi:
+                  value:
+                    message: Kafe yang sudah pernah dikunjungi tidak bisa direncanakan.
+                    errors: { cafe_id: [Kafe yang sudah pernah dikunjungi tidak bisa direncanakan.] }
+                kuotaPenuh:
+                  value:
+                    message: Maksimal 3 rencana mampir yang belum lewat. Hapus salah satu dulu.
+                    errors: { planned_on: [Maksimal 3 rencana mampir yang belum lewat. Hapus salah satu dulu.] }
+                tanggalLewat:
+                  value:
+                    message: Tanggal rencana tidak boleh sebelum hari ini.
+                    errors: { planned_on: [Tanggal rencana tidak boleh sebelum hari ini.] }
+
+  /plans/{id}:
+    delete:
+      summary: Hapus rencana milik sendiri
+      operationId: deletePlan
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Rencana dihapus (AC9)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: Rencana dihapus. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404':
+          description: Rencana tidak ada atau milik pengguna lain (AC9)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+              example: { message: Data tidak ditemukan. }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  responses:
+    Unauthenticated:
+      description: Token tidak ada atau tidak valid
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Message' }
+          example: { message: Belum login atau token tidak valid. }
+  schemas:
+    PlanInput:
+      type: object
+      required: [cafe_id, planned_on]
+      properties:
+        cafe_id: { type: integer, description: 'ID kafe berstatus wishlist milik sendiri' }
+        planned_on: { type: string, format: date, description: 'YYYY-MM-DD, hari ini atau setelahnya (WIB)' }
+        note: { type: string, maxLength: 100, nullable: true }
+    Plan:
+      type: object
+      required: [id, planned_on, note, cafe]
+      properties:
+        id: { type: integer }
+        planned_on: { type: string, format: date }
+        note: { type: string, nullable: true }
+        cafe:
+          type: object
+          required: [id, name, area, color]
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            area: { type: string }
+            color: { type: string, enum: [pink, yellow, purple, green, blue] }
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    ValidationError:
+      type: object
+      required: [message, errors]
+      properties:
+        message: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
