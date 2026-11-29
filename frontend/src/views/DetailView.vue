@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
 import CafeFormModal from '../components/CafeFormModal.vue'
 import ConfirmModal from '../components/ConfirmModal.vue'
+import PlanModal from '../components/PlanModal.vue'
 import CupIcon from '../components/CupIcon.vue'
 import StarRating from '../components/StarRating.vue'
 import { api, errorMessage } from '../lib/api'
@@ -19,6 +20,7 @@ const notFound = ref(false)
 const showEdit = ref(false)
 const showDelete = ref(false)
 const deleting = ref(false)
+const showPlan = ref(false)
 
 async function load() {
   loading.value = true
@@ -106,6 +108,10 @@ async function remove() {
         </div>
 
         <div class="actions">
+          <button v-if="cafe.status === 'wishlist'" class="btn btn-yellow" @click="showPlan = true">
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 11h18" /></svg> 
+            Rencanakan mampir
+          </button>
           <button class="btn btn-primary" @click="showEdit = true">
             <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
             Edit kafe
@@ -134,6 +140,7 @@ async function remove() {
       </div>
     </section>
 
+    <PlanModal v-if="showPlan" :cafe="cafe" @close="showPlan = false" @saved="showPlan = false" />
     <CafeFormModal v-if="showEdit" :cafe="cafe" @close="showEdit = false" @saved="onSaved" />
     <ConfirmModal
       v-if="showDelete"

@@ -5,6 +5,7 @@ import AppHeader from '../components/AppHeader.vue'
 import CafeCard from '../components/CafeCard.vue'
 import CafeFormModal from '../components/CafeFormModal.vue'
 import CupIcon from '../components/CupIcon.vue'
+import PlanList from '../components/PlanList.vue'
 import StarRating from '../components/StarRating.vue'
 import { api, errorMessage } from '../lib/api'
 import { toast } from '../lib/toast'
@@ -122,6 +123,7 @@ const tabs = computed(() => [
         </div>
       </section>
 
+      <PlanList />
       <div class="toolbar">
         <h2 class="hand">Daftar kafe</h2>
         <div role="tablist" aria-label="Status kunjungan" class="tabs">
