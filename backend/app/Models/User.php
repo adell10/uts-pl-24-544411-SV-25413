@@ -35,4 +35,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Cafe::class);
     }
+
+        public function plans(): HasMany
+    {
+        return $this->hasMany(CafePlan::class);
+    }
 }
