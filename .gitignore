@@ -1,7 +1,24 @@
-# jangan pernah di-commit
+# ---------- Rahasia: jangan pernah di-commit ----------
 .env
-.env.prod
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+backend/storage/*.key
 
+# ---------- Dependency & hasil build ----------
+backend/vendor/
+frontend/node_modules/
+frontend/dist/
+
+# ---------- Sisa runtime & hasil scan ----------
+*.log
+trivy-*.txt
+gitleaks-*.json
+
+# ---------- Editor / OS ----------
 .DS_Store
+Thumbs.db
 .vscode/
 .idea/
