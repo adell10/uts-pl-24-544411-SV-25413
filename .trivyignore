@@ -1,0 +1,3 @@
+# Temuan yang SENGAJA dibiarkan. Satu ID per baris, WAJIB disertai alasan + tanggal tinjau ulang.
+# Contoh:
+# CVE-2026-XXXXX   # ada di paket X milik image dasar, belum dipakai aplikasi; tinjau ulang 2027-01-15
