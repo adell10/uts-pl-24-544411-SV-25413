@@ -1,0 +1,11 @@
+# HANYA untuk debug sesaat, jangan dipakai sehari-hari.
+#   docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d
+# Kembali normal:
+#   docker compose up -d
+services:
+  backend:
+    ports:
+      - "127.0.0.1:8000:8000"           # Postman langsung ke Laravel, cek /health dan /metrics
+  prometheus:
+    ports:
+      - "127.0.0.1:9090:9090"           # halaman Prometheus (status target, alert)
