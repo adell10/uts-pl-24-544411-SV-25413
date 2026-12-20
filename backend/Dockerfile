@@ -15,7 +15,7 @@ COPY . .
 RUN composer dump-autoload --optimize --no-dev
 
 # ---------- Tahap 2: image yang benar-benar dijalankan ----------
-FROM dunglas/frankenphp:1.13.6-php8.4.28-alpine
+FROM dunglas/frankenphp:1.14.2-php8.4.29-alpine
 
 # Bagian yang butuh root dikerjakan di sini, SEBELUM pindah ke user biasa
 # apk upgrade: pasang tambalan keamanan paket Alpine (busybox, libxml2, sqlite, dll.)
