@@ -1,21 +1,43 @@
-# Jangan masukkan ke image
+# File yang TIDAK boleh masuk ke image backend
+
+# Rahasia
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+storage/*.key
+
+# Riwayat git & CI
 .git
+.gitignore
+.gitattributes
 .github
+
+# Dependency (dipasang ulang di dalam image)
 vendor
 node_modules
+
+# File pengujian
+tests
+phpunit.xml
+.phpunit.result.cache
+.phpunit.cache
+coverage
+postman
+database/*.sqlite
+
+# Sisa runtime dari laptop
 storage/logs/*
 storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
 bootstrap/cache/*.php
-database/*.sqlite
-tests
-postman
-phpunit.xml
-.phpunit.result.cache
+*.log
+
+# Lain-lain
+.vscode
+.idea
 Dockerfile
 .dockerignore
 *.md

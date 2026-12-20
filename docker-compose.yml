@@ -1,8 +1,13 @@
 # Jalankan seluruh sistem (aplikasi + pemantauan):  docker compose up -d --build
 # Kredensial dibaca dari file .env (TIDAK di-commit). Contohnya ada di .env.example.
+#
+# P12 - permukaan yang terbuka dari laptop hanya 2:
+#   127.0.0.1:8080 -> frontend (aplikasi, /api diteruskan nginx ke backend)
+#   127.0.0.1:3000 -> grafana  (dashboard, wajib login)
+# Service lain (db, backend, prometheus, cadvisor, node-exporter) hanya bisa
+# dihubungi dari dalam jaringan Docker. Kalau perlu akses langsung untuk debug:
+#   docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d
 
-# Pengaturan log Docker yang dipakai semua service:
-# tiap container maksimal 3 file x 10 MB, file lama diputar (rotate) otomatis.
 x-logging: &default-logging
   driver: json-file
   options:
@@ -15,12 +20,12 @@ services:
     image: mysql:8.4
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: ${DB_DATABASE}
-      MYSQL_USER: ${DB_USERNAME}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_DATABASE:?Isi DB_DATABASE di file .env}
+      MYSQL_USER: ${DB_USERNAME:?Isi DB_USERNAME di file .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Isi DB_PASSWORD di file .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Isi DB_ROOT_PASSWORD di file .env}
     volumes:
-      - db_data:/var/lib/mysql          # named volume → data tidak hilang saat container dibuat ulang
+      - db_data:/var/lib/mysql
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 5s
@@ -28,6 +33,7 @@ services:
       retries: 30
       start_period: 20s
     logging: *default-logging
+    # tanpa ports: database tidak boleh bisa dihubungi dari luar Docker
 
   backend:
     build: ./backend
@@ -37,13 +43,13 @@ services:
       APP_NAME: "Cafe Hopper"
       APP_ENV: production
       APP_DEBUG: "false"
-      APP_KEY: ${APP_KEY}
+      APP_KEY: ${APP_KEY:?Isi APP_KEY di file .env}
       APP_URL: http://localhost:8080
-      APP_TIMEZONE: Asia/Jakarta        # "hari ini" untuk aturan rencana = tanggal WIB
-      LOG_CHANNEL: stdout               # log Laravel → stdout container (dibaca docker compose logs)
+      APP_TIMEZONE: Asia/Jakarta
+      LOG_CHANNEL: stdout
       LOG_LEVEL: info
       DB_CONNECTION: mysql
-      DB_HOST: db                       # nama service, bukan IP
+      DB_HOST: db
       DB_PORT: 3306
       DB_DATABASE: ${DB_DATABASE}
       DB_USERNAME: ${DB_USERNAME}
@@ -51,20 +57,22 @@ services:
       SESSION_DRIVER: file
       CACHE_STORE: file
       QUEUE_CONNECTION: sync
-      SEED_ON_START: ${SEED_ON_START:-true}
+      # default false: akun demo dengan password yang diketahui umum tidak dibuat diam-diam
+      SEED_ON_START: ${SEED_ON_START:-false}
+      SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-}
     depends_on:
       db:
         condition: service_healthy
     healthcheck:
-      # /health memeriksa basis data + cache; curl -f gagal kalau balasan 503
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8000/health"]
-      interval: 10s                     # cek tiap 10 detik
-      timeout: 5s                       # 1 cek dianggap gagal kalau > 5 detik
-      retries: 3                        # 3x gagal berturut-turut → unhealthy
-      start_period: 40s                 # beri waktu migrate + seed saat container baru nyala
+      # pakai php (sudah ada di image), tidak perlu menambah curl ke image alpine
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://localhost:8000/health') === false ? 1 : 0);"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
     logging: *default-logging
-    ports:
-      - "127.0.0.1:8000:8000"           # hanya bisa dibuka dari laptop sendiri (ada /metrics di sini)
+    # tanpa ports: diakses lewat nginx (localhost:8080/api) dan oleh prometheus di jaringan Docker.
+    # /metrics dan /health jadi tidak terbuka ke luar.
 
   frontend:
     build:
@@ -76,12 +84,14 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
     logging: *default-logging
     ports:
-      - "8080:80"                       # buka http://localhost:8080 di browser
+      - "127.0.0.1:8080:8080"           # satu-satunya pintu aplikasi; hanya dari laptop sendiri
 
   # ======================= PEMANTAUAN =======================
-  prometheus:                           # menarik & menyimpan angka, menilai aturan alarm
+  prometheus:
     image: prom/prometheus:v3.5.0
     restart: unless-stopped
     command:
@@ -91,36 +101,35 @@ services:
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
-      - prom_data:/prometheus           # riwayat metrik tidak hilang saat container diganti
+      - prom_data:/prometheus
     depends_on:
       - cadvisor
       - node-exporter
     logging: *default-logging
-    ports:
-      - "127.0.0.1:9090:9090"           # hanya dari laptop sendiri, tidak terbuka ke jaringan
+    # tanpa ports: Prometheus tidak punya login, cukup dibaca Grafana di jaringan Docker
 
-  grafana:                              # menggambar dashboard dari Prometheus
+  grafana:
     image: grafana/grafana:12.1.1
     restart: unless-stopped
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Isi GRAFANA_ADMIN_PASSWORD di file .env}
-      GF_USERS_ALLOW_SIGN_UP: "false"   # tidak ada pendaftaran akun dari halaman login
+      GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
     volumes:
       - grafana_data:/var/lib/grafana
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro   # data source + dashboard dari file
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
     depends_on:
       - prometheus
     logging: *default-logging
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3000:3000"           # dashboard untuk manusia; wajib login, hanya dari laptop sendiri
 
-  cadvisor:                             # CPU & memori tiap container
+  cadvisor:
     image: ghcr.io/google/cadvisor:v0.60.5
     restart: unless-stopped
-    privileged: true
+    privileged: true                    # SENGAJA dibiarkan, lihat audit
     command:
       - --docker_only=true
       - --housekeeping_interval=15s
@@ -131,7 +140,7 @@ services:
       - /var/lib/docker/:/var/lib/docker:ro
     logging: *default-logging
 
-  node-exporter:                        # CPU, RAM, disk mesin Docker
+  node-exporter:
     image: prom/node-exporter:v1.9.1
     restart: unless-stopped
     logging: *default-logging
