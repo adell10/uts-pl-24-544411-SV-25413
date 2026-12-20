@@ -15,10 +15,12 @@ COPY . .
 RUN composer dump-autoload --optimize --no-dev
 
 # ---------- Tahap 2: image yang benar-benar dijalankan ----------
-FROM dunglas/frankenphp:1.13.5-php8.4.27-alpine
+FROM dunglas/frankenphp:1.13.6-php8.4.28-alpine
 
 # Bagian yang butuh root dikerjakan di sini, SEBELUM pindah ke user biasa
-RUN install-php-extensions pdo_mysql zip intl opcache pcntl apcu \
+# apk upgrade: pasang tambalan keamanan paket Alpine (busybox, libxml2, sqlite, dll.)
+RUN apk upgrade --no-cache \
+    && install-php-extensions pdo_mysql zip intl opcache pcntl apcu \
     && addgroup -S app \
     && adduser -S -G app -h /home/app app \
     && chown -R app:app /data/caddy /config/caddy /app
